@@ -5,7 +5,7 @@ description = ""
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-  "aisuite[all]",
+  "spacy",
 ]
 
 [build-system]
