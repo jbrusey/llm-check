@@ -13,18 +13,36 @@ import spacy
 from langcheck import tense_map
 
 
-TABULAR_PATTERN = (
+TABULAR_BEGIN_PATTERN = (
     r"\\begin\{tabular\}"
     r"(?:\[[^\]]*\])?"
     r"\s*\{[^}]*\}"
-    r".*?"
-    r"\\end\{tabular\}"
+)
+TABULAR_END_PATTERN = r"\\end\{tabular\}"
+TABULAR_TOKEN_PATTERN = re.compile(
+    rf"{TABULAR_BEGIN_PATTERN}|{TABULAR_END_PATTERN}"
 )
 
 
 def strip_tabular_blocks(text: str) -> str:
     """Remove LaTeX tabular environments from a string."""
-    return re.sub(TABULAR_PATTERN, "", text, flags=re.DOTALL)
+    stripped_parts: list[str] = []
+    depth = 0
+    last_pos = 0
+    for match in TABULAR_TOKEN_PATTERN.finditer(text):
+        token = match.group(0)
+        if token.startswith("\\begin{tabular}"):
+            if depth == 0:
+                stripped_parts.append(text[last_pos : match.start()])
+            depth += 1
+        else:
+            if depth > 0:
+                depth -= 1
+                if depth == 0:
+                    last_pos = match.end()
+    if depth == 0:
+        stripped_parts.append(text[last_pos:])
+    return "".join(stripped_parts)
 
 
 def run_latexpand(path: Path) -> str:
