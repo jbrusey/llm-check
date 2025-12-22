@@ -13,7 +13,13 @@ import spacy
 from langcheck import tense_map
 
 
-TABULAR_PATTERN = r"\\begin\{tabular\}.*?\\end\{tabular\}"
+TABULAR_PATTERN = (
+    r"\\begin\{tabular\}"
+    r"(?:\[[^\]]*\])?"
+    r"\s*\{[^}]*\}"
+    r".*?"
+    r"\\end\{tabular\}"
+)
 
 
 def strip_tabular_blocks(text: str) -> str:
