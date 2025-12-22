@@ -49,12 +49,27 @@ def run_pandoc(text: str) -> str:
     return result.stdout
 
 
-def run_tense_map(text_path: Path, output_path: Path, model: str) -> None:
+def run_tense_map(
+    text_path: Path,
+    output_path: Path,
+    model: str,
+    include_headings: bool,
+) -> None:
     """Run tense map analysis on a plain text file."""
     text = text_path.read_text(encoding="utf-8")
     nlp = spacy.load(model)
     sentences = tense_map.iter_sentences(nlp, text)
-    tense_labels = tense_map.analyze_document(nlp, sentences)
+    docs = list(nlp.pipe(sentences))
+    if include_headings:
+        tense_labels = [tense_map.sentence_tense(doc) for doc in docs]
+    else:
+        filtered = [
+            (sentence, doc)
+            for sentence, doc in zip(sentences, docs, strict=True)
+            if not tense_map.is_heading_sentence(doc)
+        ]
+        sentences = [sentence for sentence, _ in filtered]
+        tense_labels = [tense_map.sentence_tense(doc) for _, doc in filtered]
 
     for sentence, label in zip(sentences, tense_labels, strict=True):
         print(f"{label}: {sentence}")
@@ -74,6 +89,16 @@ def main() -> None:
         help="Path to write the plain text output.",
     )
     parser.add_argument(
+        "--expanded-output",
+        type=Path,
+        help="Optional path to write the latexpand output.",
+    )
+    parser.add_argument(
+        "--stripped-output",
+        type=Path,
+        help="Optional path to write the tabular-stripped LaTeX output.",
+    )
+    parser.add_argument(
         "--image-output",
         type=Path,
         default=Path("tense_map.png"),
@@ -84,16 +109,77 @@ def main() -> None:
         default="en_core_web_sm",
         help="spaCy model to load (default: en_core_web_sm).",
     )
+    parser.add_argument(
+        "--skip-latexpand",
+        action="store_true",
+        help="Skip latexpand and use the input TeX file as-is.",
+    )
+    parser.add_argument(
+        "--skip-strip-tabular",
+        action="store_true",
+        help="Skip stripping tabular environments from the LaTeX.",
+    )
+    parser.add_argument(
+        "--skip-pandoc",
+        action="store_true",
+        help="Skip pandoc conversion and analyze the LaTeX directly.",
+    )
+    parser.add_argument(
+        "--include-headings",
+        action="store_true",
+        help="Include heading-like lines in the tense analysis.",
+    )
+    parser.add_argument(
+        "--print-expanded",
+        action="store_true",
+        help="Print the latexpand output to stdout.",
+    )
+    parser.add_argument(
+        "--print-stripped",
+        action="store_true",
+        help="Print the tabular-stripped LaTeX output to stdout.",
+    )
+    parser.add_argument(
+        "--print-plain",
+        action="store_true",
+        help="Print the plain text output to stdout.",
+    )
     args = parser.parse_args()
 
-    expanded = run_latexpand(args.tex_path)
-    stripped = strip_tabular_blocks(expanded)
-    plain_text = run_pandoc(stripped)
+    expanded = (
+        args.tex_path.read_text(encoding="utf-8")
+        if args.skip_latexpand
+        else run_latexpand(args.tex_path)
+    )
+    if args.expanded_output:
+        args.expanded_output.parent.mkdir(parents=True, exist_ok=True)
+        args.expanded_output.write_text(expanded, encoding="utf-8")
+    if args.print_expanded:
+        print("--- latexpand output ---")
+        print(expanded)
+
+    stripped = expanded if args.skip_strip_tabular else strip_tabular_blocks(expanded)
+    if args.stripped_output:
+        args.stripped_output.parent.mkdir(parents=True, exist_ok=True)
+        args.stripped_output.write_text(stripped, encoding="utf-8")
+    if args.print_stripped:
+        print("--- stripped LaTeX output ---")
+        print(stripped)
+
+    plain_text = stripped if args.skip_pandoc else run_pandoc(stripped)
+    if args.print_plain:
+        print("--- plain text output ---")
+        print(plain_text)
 
     args.text_output.parent.mkdir(parents=True, exist_ok=True)
     args.text_output.write_text(plain_text, encoding="utf-8")
 
-    run_tense_map(args.text_output, args.image_output, args.model)
+    run_tense_map(
+        args.text_output,
+        args.image_output,
+        args.model,
+        args.include_headings,
+    )
 
 
 if __name__ == "__main__":
