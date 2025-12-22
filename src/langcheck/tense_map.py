@@ -13,6 +13,25 @@ import spacy
 DEFAULT_TENSE_ORDER = ("Past", "Pres", "Fut", "Unknown")
 
 
+def is_heading_sentence(sent) -> bool:
+    """Return True if the sentence looks like a section heading."""
+    if any(tok.pos_ in {"VERB", "AUX"} for tok in sent):
+        return False
+
+    words = [tok for tok in sent if tok.is_alpha or tok.is_digit]
+    if not words or len(words) > 4:
+        return False
+
+    if any(tok.text in {".", "?", "!"} for tok in sent):
+        return False
+
+    for tok in words:
+        if tok.is_alpha and not (tok.is_title or tok.is_upper):
+            return False
+
+    return True
+
+
 def sentence_tense(sent) -> str:
     """Return the dominant tense label for a spaCy sentence."""
     tenses: list[str] = []
