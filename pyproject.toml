@@ -9,6 +9,12 @@ dependencies = [
   "matplotlib",
   "numpy",
   "spacy",
+  "pip",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
 ]
 
 [build-system]
