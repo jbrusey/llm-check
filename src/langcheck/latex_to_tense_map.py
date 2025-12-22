@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -22,12 +23,17 @@ def strip_tabular_blocks(text: str) -> str:
 
 def run_latexpand(path: Path) -> str:
     """Expand LaTeX source files using latexpand."""
-    result = subprocess.run(
-        ["latexpand", str(path)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    original_cwd = Path.cwd()
+    os.chdir(path.parent)
+    try:
+        result = subprocess.run(
+            ["latexpand", path.name],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    finally:
+        os.chdir(original_cwd)
     return result.stdout
 
 
