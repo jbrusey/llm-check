@@ -8,6 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import spacy
+from matplotlib.colors import ListedColormap
 
 
 DEFAULT_TENSE_ORDER = ("Past", "Pres", "Fut", "Unknown")
@@ -71,7 +72,13 @@ def plot_tense_map(tense_labels: list[str], output_path: Path) -> None:
     tense_to_index = {tense: idx for idx, tense in enumerate(ordered)}
     indices = np.array([[tense_to_index[label] for label in tense_labels]])
 
-    cmap = plt.get_cmap("tab10", len(ordered))
+    base_cmap = plt.get_cmap("tab10")
+    custom_colors = {"Pres": "green", "Past": "red", "Unknown": "black"}
+    colors = [
+        custom_colors.get(label, base_cmap(idx % base_cmap.N))
+        for idx, label in enumerate(ordered)
+    ]
+    cmap = ListedColormap(colors)
     fig, ax = plt.subplots(figsize=(12, 2.5))
     image = ax.imshow(indices, aspect="auto", cmap=cmap)
     ax.set_yticks([])
